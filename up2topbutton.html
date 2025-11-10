@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Кнопка "Наверх" с Прогрессом (CSS)</title>
+    <style>
+        /* * ===============================================
+         * ОБЩИЕ СТИЛИ (для демонстрации)
+         * ===============================================
+        */
+        body {
+            font-family: 'Georgia', serif;
+            line-height: 1.7;
+            color: #333;
+            background-color: #fcfaf5; /* Легкий фон "старой книги" */
+        }
+
+        /* Контейнер для контента, к которому будем возвращаться */
+        main {
+            /* ID 'content' - это наша "цель" для ссылки href="#content" */
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        main h1 {
+            font-size: 3rem;
+            color: #1a1a1a;
+            border-bottom: 2px solid #d1d1d1;
+            padding-bottom: 10px;
+        }
+
+        /* * ===============================================
+         * ЛОГИКА КНОПКИ "НАВЕРХ" (на чистом CSS)
+         * ===============================================
+        */
+
+        /* 1. Плавная прокрутка */
+        /* Добавляем плавную прокрутку, если у пользователя нет ограничений */
+        @media(prefers-reduced-motion: no-preference) {
+          html {
+            scroll-behavior: smooth;
+          }
+        }
+        
+        /* * 2. Регистрация Свойств (КРИТИЧЕСКИ ВАЖНО)
+         * Мы должны "объяснить" браузеру, что наши переменные
+         * --progress - это проценты, а --angle - это угол.
+         * Без этого браузер не сможет их анимировать.
+        */
+        @property --progress {
+          syntax: '<length-percentage>';
+          inherits: false;
+          initial-value: 0%;
+        }
+
+        @property --angle {
+          syntax: '<angle>';
+          inherits: true;
+          initial-value: 0deg; /* 0 градусов = стрелка смотрит вправо */
+        }
+
+        /* * 3. Анимация, управляемая скроллом
+         * Мы описываем, как должны меняться наши переменные
+        */
+        @keyframes progress-scroll {
+          /* В самом верху страницы (0% скролла) */
+          0% {
+            --progress: 0%;
+            --angle: 0deg; /* Стрелка смотрит вправо */
+          }
+          /* * Как только мы чуть-чуть проскроллили (2% от всей страницы),
+           * мы поворачиваем стрелку наверх (-90 градусов).
+          */
+          2% {
+            --angle: -90deg;
+          }
+          /* В самом низу страницы (100% скролла) */
+          100% {
+            --progress: 100%;
+            --angle: -90deg; /* Стрелка все еще смотрит вверх */
+          }
+        }
+
+        /* * 4. Стили Самой Кнопки
+        */
+        .back-to-top {
+            
+            --yellow: #f5d600; /* oklch(85.33% 0.185 92.12) - яркий желтый */
+            --white: #ffffff; /* oklch(100% 0 0) - белый */
+            --border-color: #1a1a1a; /* Черный */
+
+            /* Позиционирование в правом нижнем углу */
+            position: fixed;
+            inset: auto 2rem 2rem auto; /* (bottom: 2rem, right: 2rem) */
+
+            /* Стилизация (квадрат, рамка) */
+            display: inline-block;
+            padding: 0.5em; /* Отступы внутри кнопки */
+            border: 2px solid var(--border-color);
+            border-radius: 0.5em; /* Легкое скругление */
+            color: var(--border-color); /* Цвет для SVG и рамки */
+            text-decoration: none;
+
+            /* * МАГИЯ ФОНА (Градиент):
+             * Мы создаем градиент, идущий СВЕРХУ ВНИЗ.
+             * 1. Желтый цвет идет от 0% до --progress.
+             * 2. Белый цвет идет от --progress до 100%.
+             * Когда --progress = 0%, желтого 0%, белого 100%.
+             * Когда --progress = 50%, 50% желтого, 50% белого.
+             * Когда --progress = 100%, 100% желтого, 0% белого.
+            */
+            background-image: linear-gradient(
+                var(--yellow) 0% var(--progress), 
+                var(--white) var(--progress) 100%
+            );
+
+            /* * МАГИЯ АНИМАЦИИ:
+             * 1. Указываем имя анимации (progress-scroll).
+             * 2. Указываем, что она 'linear' (линейная, без ускорений).
+             * 3. animation-timeline: scroll(root); - Привязываем анимацию
+             * к прокрутке 'root' (основного документа).
+            */
+            animation: progress-scroll linear;
+            animation-timeline: scroll(root); 
+        }
+
+        /* 5. SVG-иконка (Стрелка) */
+        .back-to-top svg {
+            display: block; /* Убираем лишние отступы */
+            width: 32px; /* Размер иконки */
+            height: 32px;
+            
+            /* МАГИЯ ВРАЩЕНИЯ: 
+             * Применяем --angle из нашей анимации к свойству transform.
+            */
+            transform: rotate(var(--angle));
+            transition: transform 0.2s ease; /* Сглаживаем поворот */
+        }
+
+        /* 6. Доступное Скрытие Текста */
+        /* Текст "Наверх" нужен для скрин-ридеров, но мы его не показываем */
+        .back-to-top span {
+          clip: rect(0 0 0 0);
+          clip-path: inset(50%);
+          height: 1px;
+          overflow: hidden;
+          position: absolute;
+          white-space: nowrap;
+          width: 1px;
+        }
+
+        /* * 7. Фоллбэк (для Firefox, Safari и старых браузеров)
+         * Если браузер НЕ ПОДДЕРЖИВАЕТ 'animation-timeline',
+         * мы просто показываем полностью желтую кнопку.
+         * Она все равно будет работать как ссылка.
+        */
+        @supports not (animation-timeline: scroll()) {
+          .back-to-top {
+            background: var(--yellow);
+            /* Стрелка будет смотреть вправо, но это не критично */
+          }
+        }
+
+        /* 8. Прогресс-бар для мобильных устройств */
+        .mobile-reading-progress {
+            display: none;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+            background: #f0f0f0;
+            z-index: 1001;
+        }
+
+        .mobile-reading-progress-bar {
+            height: 100%;
+            width: var(--progress, 0%);
+            background: #f5d600;
+            animation: progress-scroll linear;
+            animation-timeline: scroll(root);
+        }
+
+          /* 9. Адаптив для мобильных устройств */
+          @media (max-width: 768px) {
+              .back-to-top {
+                  display: none;
+              }
+              
+              .mobile-reading-progress {
+                  display: block;
+              }
+          }
+
+        /* 10. Адаптив для десктопа */
+        @media (min-width: 769px) {
+            .mobile-reading-progress {
+                display: none;
+            }
+  }
+
+    </style>
+</head>
+<body>
+
+    <!-- 
+      Ссылка "Наверх".
+      href="#content" указывает на ID элемента <main>
+    -->
+    <a href="#content" class="back-to-top">
+        <!-- Текст для скрин-ридеров -->
+        <span>Наверх</span>
+        
+        <svg 
+          width="32" 
+          height="32" 
+          viewbox=" 0 0 24 24" 
+          aria-hidden="true"
+          fill="none" 
+          stroke="currentColor" 
+          stroke-width="2" 
+          stroke-linecap="round" 
+          stroke-linejoin="round"
+        >
+            <!-- Горизонтальная линия -->
+            <path d="M5 12h14"/>
+            <!-- Наконечник стрелки (вправо) -->
+            <path d="m12 5 7 7-7 7"/>
+        </svg>
+    </a>
+
+        <!-- Прогресс-бар для мобильных устройств -->
+    <div class="mobile-reading-progress" aria-hidden="true">
+        <div class="mobile-reading-progress-bar"></div>
+    </div>
+
+    <!-- 
+      Основной контент страницы (цель для скролла)
+    -->
+    <main id="content">
+        <h1>Кнопка «Наверх» с Прогрессом</h1>
+        <p>Прокручивайте эту страницу вниз, чтобы увидеть эффект на кнопке в правом нижнем углу. Этот текст нужен, чтобы создать длинную страницу для прокрутки.</p>
+        
+        <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+        <p>Integer nec odio. Praesent libero. Sed cursus ante dapibus diam. Sed nisi. Nulla quis sem at nibh elementum imperdiet. Duis sagittis ipsum. Praesent mauris. Fusce nec tellus sed augue semper porta. Mauris massa. Vestibulum lacinia arcu eget nulla. Class aptent taciti sociosqu ad litora torquent per conubia nostra, per inceptos himenaeos.</p>
+        <p>Curabitur sodales ligula in libero. Sed dignissim lacinia nunc. Curabitur tortor. Pellentesque nibh. Aenean quam. In scelerisque sem at dolor. Maecenas mattis. Sed convallis tristique sem. Proin ut ligula vel nunc egestas porttitor. Morbi lectus risus, iaculis vel, suscipit quis, luctus non, massa. Fusce ac turpis quis ligula lacinia aliquet. Mauris ipsum. Nulla metus metus, ullamcorper vel, tincidunt sed, euismod in, nibh.</p>
+        <p>Quisque volutpat condimentum velit. Class aptent taciti sociosqu ad litora torquent per conubia nostra, per inceptos himenaeos. Nam nec ante. Sed lacinia, urna non tincidunt mattis, tortor neque adipiscing diam, a cursus ipsum ante quis turpis. Nulla facilisi. Ut fringilla. Suspendisse potenti. Nunc feugiat mi a tellus consequat imperdiet. Vestibulum sapien. Proin quam. Etiam ultrices. Suspendisse in justo eu magna luctus suscipit.</p>
+        <p>Sed lectus. Integer euismod lacus luctus magna. Quisque cursus, metus vitae pharetra auctor, sem massa mattis sem, at interdum magna augue eget diam. Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia Curae; Morbi lacinia molestie dui. Praesent blandit dolor. Sed non quam. In vel mi sit amet augue congue elementum. Morbi in ipsum sit amet pede facilisis laoreet. Donec lacus nunc, viverra nec, blandit vel, egestas et, augue. Vestibulum tincidunt malesuada tellus. Ut ultrices ultrices enim. Curabitur sit amet mauris. Morbi in dui quis est pulvinar ullamcorper. Nulla facilisi. Integer lacinia sollicitudin massa. Cras metus.</p>
+        <p>Sed non quam. In vel mi sit amet augue congue elementum. Morbi in ipsum sit amet pede facilisis laoreet. Donec lacus nunc, viverra nec, blandit vel, egestas et, augue. Vestibulum tincidunt malesuada tellus. Ut ultrices ultrices enim. Curabitur sit amet mauris. Morbi in dui quis est pulvinar ullamcorper. Nulla facilisi. Integer lacinia sollicitudin massa. Cras metus. Sed non quam. In vel mi sit amet augue congue elementum. Morbi in ipsum sit amet pede facilisis laoreet. Donec lacus nunc, viverra nec, blandit vel, egestas et, augue. Vestibulum tincidunt malesuada tellus. Ut ultrices ultrices enim. Curabitur sit amet mauris. Morbi in dui quis est pulvinar ullamcorper. Nulla facilisi. Integer lacinia sollicitudin massa. Cras metus.</p>
+        <p>Curabitur sodales ligula in libero. Sed dignissim lacinia nunc. Curabitur tortor. Pellentesque nibh. Aenean quam. In scelerisque sem at dolor. Maecenas mattis. Sed convallis tristique sem. Proin ut ligula vel nunc egestas porttitor. Morbi lectus risus, iaculis vel, suscipit quis, luctus non, massa. Fusce ac turpis quis ligula lacinia aliquet. Mauris ipsum. Nulla metus metus, ullamcorper vel, tincidunt sed, euismod in, nibh.</p>
+        <p>Quisque volutpat condimentum velit. Class aptent taciti sociosqu ad litora torquent per conubia nostra, per inceptos himenaeos. Nam nec ante. Sed lacinia, urna non tincidunt mattis, tortor neque adipiscing diam, a cursus ipsum ante quis turpis. Nulla facilisi. Ut fringilla. Suspendisse potenti. Nunc feugiat mi a tellus consequat imperdiet. Vestibulum sapien. Proin quam. Etiam ultrices. Suspendisse in justo eu magna luctus suscipit.</p>
+        <p>Sed lectus. Integer euismod lacus luctus magna. Quisque cursus, metus vitae pharetra auctor, sem massa mattis sem, at interdum magna augue eget diam. Vestibulum ante ipsum primis in faucibus orci luctus et ultrices posuere cubilia Curae; Morbi lacinia molestie dui. Praesent blandit dolor. Sed non quam. In vel mi sit amet augue congue elementum. Morbi in ipsum sit amet pede facilisis laoreet. Donec lacus nunc, viverra nec, blandit vel, egestas et, augue. Vestibulum tincidunt malesuada tellus. Ut ultrices ultrices enim. Curabitur sit amet mauris. Morbi in dui quis est pulvinar ullamcorper. Nulla facilisi. Integer lacinia sollicitudin massa. Cras metus.</p>
+        <p>Sed non quam. In vel mi sit amet augue congue elementum. Morbi in ipsum sit amet pede facilisis laoreet. Donec lacus nunc, viverra nec, blandit vel, egestas et, augue. Vestibulum tincidunt malesuada tellus. Ut ultrices ultrices enim. Curabitur sit amet mauris. Morbi in dui quis est pulvinar ullamcorper. Nulla facilisi. Integer lacinia sollicitudin massa. Cras metus. Sed non quam. In vel mi sit amet augue congue elementum. Morbi in ipsum sit amet pede facilisis laoreet. Donec lacus nunc, viverra nec, blandit vel, egestas et, augue. Vestibulum tincidunt malesuada tellus. Ut ultrices ultrices enim. Curabitur sit amet mauris. Morbi in dui quis est pulvinar ullamcorper. Nulla facilisi. Integer lacinia sollicitudin massa. Cras metus.</p>
+        <p>Вы дошли до конца!</p>
+
+    </main>
+
+</body>
+</html>
+
+
+
+
+
